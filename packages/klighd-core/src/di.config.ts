@@ -17,7 +17,7 @@
 
 import { interactiveModule } from '@kieler/klighd-interactive/lib/interactive-module'
 import ElkConstructor from 'elkjs/lib/elk.bundled'
-import { Container, ContainerModule, interfaces } from 'inversify'
+import { Container, ContainerModule, injectable, interfaces } from 'inversify'
 import {
     boundsModule,
     CenterCommand,
@@ -73,6 +73,18 @@ import { EDGE_TYPE, LABEL_TYPE, NODE_TYPE, PORT_TYPE, SKEdge, SKLabel, SKNode, S
 import { SetSynthesesAction, SetSynthesisAction } from './syntheses/actions'
 import { SynthesesRegistry } from './syntheses/syntheses-registry'
 import { KEdgeView, KLabelView, KNodeView, KPortView, SKGraphView } from './views'
+import { Action, SModelElement } from 'sprotty-protocol'
+import { VNode } from 'snabbdom'
+
+@injectable()
+export class TimePostprocessor implements IVNodePostprocessor {
+    decorate(vnode: VNode, element: SModelElement): VNode {
+        return vnode;
+    }
+    postUpdate(cause?: Action | undefined): void {
+        console.log(Date.now() + ": IVNodePostprocessor: postUpdate")
+    }
+}
 
 /**
  * Dependency injection module that adds functionality for diagrams and configures the views for SKGraphElements.
@@ -167,6 +179,10 @@ export default function createContainer(widgetId: string): Container {
         /* bookmarkModule, */ diagramPieceModule,
         proxyViewModule
     )
+
+    container.bind(TimePostprocessor).toSelf().inSingletonScope();
+    container.bind(TYPES.IVNodePostprocessor).toService(TimePostprocessor);
+
     // FIXME: bookmarkModule is currently broken due to wrong usage of Sprotty commands. action handling needs to be reimplemented for this to work.
     overrideViewerOptions(container, {
         // These are ignored ignored and overwritten by the current needsClientLayout preference during model request.
@@ -183,5 +199,6 @@ export default function createContainer(widgetId: string): Container {
         horizontalScrollLimits: { min: -1000000000000000, max: 1000000000000000 },
         verticalScrollLimits: { min: -1000000000000000, max: 1000000000000000 },
     })
+
     return container
 }
