@@ -139,17 +139,17 @@ export class KlighdDiagramServer extends DiagramServerProxy {
             }
         } else if (message.action.kind === SetDiagramPieceAction.KIND) {
             // add any children of the requested piece as stubs into queue
-            if ((message.action as SetDiagramPieceAction).diagramPiece.children !== undefined) {
-                const children = (message.action as SetDiagramPieceAction).diagramPiece.children!
-                children.forEach((element) => {
-                    // FIXME: not all types of children should be added here, edges for example are already
-                    //        complete as they can't have any own children
-                    this.childrenToRequestQueue.enqueue(
-                        (message.action as SetDiagramPieceAction).diagramPiece.id,
-                        element
-                    )
-                })
-            }
+            // if ((message.action as SetDiagramPieceAction).diagramPiece.children !== undefined) {
+            // const children = (message.action as SetDiagramPieceAction).diagramPiece.children!
+            // children.forEach((element) => {
+            //     // FIXME: not all types of children should be added here, edges for example are already
+            //     //        complete as they can't have any own children
+            //     this.childrenToRequestQueue.enqueue(
+            //         (message.action as SetDiagramPieceAction).diagramPiece.id,
+            //         element
+            //     )
+            // })
+            // }
             if (this.childrenToRequestQueue.front() !== undefined) {
                 // get viewport
                 this.actionDispatcher.dispatch(GetViewportAction.create())
