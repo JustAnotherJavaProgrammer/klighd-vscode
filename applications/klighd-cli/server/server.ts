@@ -31,7 +31,7 @@ interface WebSocketOptions {
 
 /** Fastify plugin that forwards incoming websocket connections to a language server. */
 const webSocketHandler: FastifyPluginAsync<WebSocketOptions> = async (fastifyInstance, opts) => {
-    fastifyInstance.register(fastifyWebsocket, /* { options: { perMessageDeflate: true } } */)
+    await fastifyInstance.register(fastifyWebsocket, /* { options: { perMessageDeflate: true } } */)
 
     // Setup WebSocket handler
     fastifyInstance.get('/socket', { websocket: true }, (socket) => {
