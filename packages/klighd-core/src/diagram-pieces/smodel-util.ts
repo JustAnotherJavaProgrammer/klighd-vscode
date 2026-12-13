@@ -17,15 +17,18 @@ import { SChildElementImpl, SModelElementImpl, SModelRootImpl, SParentElementImp
  * Utility function to insert an SModelElement into an existing model.
  * The id of the new piece must already be known by the model. That is to
  * say, there is already a placeholder element with the same id in the model.
+ * If a parentId is supplied and there is no placeholder,
+ * the element will be added as a new child at the end of the list.
  * @param modelRoot
  * @param modelElement
+ * @param parentId
  */
-export function insertSModelElementIntoModel(modelRoot: SModelRootImpl, modelElement: SModelElementImpl): void {
+export function insertSModelElementIntoModel(modelRoot: SModelRootImpl, modelElement: SModelElementImpl, parentId?: string): void {
     // traverse model and search for insertion point
-    replaceNodeById(modelRoot, modelElement)
+    insertOrReplaceNodeById(modelRoot, modelElement, parentId)
 }
 
-function replaceNodeById(root: SParentElementImpl, modelElement: SModelElementImpl) {
+export function insertOrReplaceNodeById(root: SParentElementImpl, modelElement: SModelElementImpl, parentId?: string) {
     const { id } = modelElement
     if (root.children === undefined) {
         return
@@ -38,12 +41,14 @@ function replaceNodeById(root: SParentElementImpl, modelElement: SModelElementIm
         // root.children[index] = modelElement
         root.remove(root.children[index])
         root.add(modelElement as SChildElementImpl, index)
+    } else if (id !== undefined && root.id === parentId) {
+        root.add(modelElement as SChildElementImpl)
     } else {
         // recurse further down otherwise
         root.children.forEach((childNode) => {
             // find correct child to descend into by pattern matching ids
             if (id.startsWith(childNode.id)) {
-                replaceNodeById(childNode, modelElement)
+                insertOrReplaceNodeById(childNode, modelElement)
             }
         })
     }

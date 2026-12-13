@@ -55,6 +55,9 @@ import {
     SModelRoot,
     UpdateModelAction,
     ViewportResult,
+    SetViewportAction,
+    FitToScreenAction,
+    CenterAction,
 } from 'sprotty-protocol'
 import {
     ChangeColorThemeAction,
@@ -72,9 +75,9 @@ import {
 import { GoToBookmarkAction } from './bookmarks/bookmark'
 import { BookmarkRegistry } from './bookmarks/bookmark-registry'
 import { DISymbol } from './di.symbols'
-import { RequestDiagramPieceAction, SetDiagramPieceAction } from './diagram-pieces/actions'
+import { PublishViewportAction, RequestDiagramPieceAction, SetDiagramPieceAction } from './diagram-pieces/actions'
 import {
-    GridDiagramPieceRequestManager,
+    DiagramPieceRequestManager,
     IDiagramPieceRequestManager,
 } from './diagram-pieces/diagram-piece-request-manager'
 import { RequestKlighdPopupModelAction } from './hover/hover'
@@ -94,8 +97,7 @@ export class KlighdDiagramServer extends DiagramServerProxy {
     /** Generic connection to the server used to send and receive actions. */
     private _connection: Connection
 
-    childrenToRequestQueue: IDiagramPieceRequestManager = new GridDiagramPieceRequestManager()
-    // childrenToRequestQueue: IDiagramPieceRequestManager = new QueueDiagramPieceRequestManager
+    childrenToRequestQueue: IDiagramPieceRequestManager = new DiagramPieceRequestManager()
 
     @inject(ServiceTypes.SessionStorage) private sessionStorage: SessionStorage
 
@@ -125,11 +127,7 @@ export class KlighdDiagramServer extends DiagramServerProxy {
             if (this.preferencesRegistry.getValue(IncrementalDiagramGeneratorOption)) {
                 // After model is received request first piece.
 
-                // TODO: Here some state aware process should handle requesting pieces
-                //       This needs to be initialized here, probably also do this stuff
-                //       with commands
-                // get root diagram piece
-                this.childrenToRequestQueue.reset()
+                // Request the root
                 this.actionDispatcher.dispatch(RequestDiagramPieceAction.create(generateRequestId(), '$root'))
             }
             if (this.bookmarkRegistry && this.bookmarkRegistry.initialBookmark) {
@@ -138,22 +136,12 @@ export class KlighdDiagramServer extends DiagramServerProxy {
                 this.actionDispatcher.dispatch(KlighdFitToScreenAction.create(true))
             }
         } else if (message.action.kind === SetDiagramPieceAction.KIND) {
-            // add any children of the requested piece as stubs into queue
-            // if ((message.action as SetDiagramPieceAction).diagramPiece.children !== undefined) {
-            // const children = (message.action as SetDiagramPieceAction).diagramPiece.children!
-            // children.forEach((element) => {
-            //     // FIXME: not all types of children should be added here, edges for example are already
-            //     //        complete as they can't have any own children
-            //     this.childrenToRequestQueue.enqueue(
-            //         (message.action as SetDiagramPieceAction).diagramPiece.id,
-            //         element
-            //     )
-            // })
+            // Do nothing.
+
+            // if (this.childrenToRequestQueue.front() !== undefined) {
+            //     // get viewport
+            //     this.actionDispatcher.dispatch(GetViewportAction.create())
             // }
-            if (this.childrenToRequestQueue.front() !== undefined) {
-                // get viewport
-                this.actionDispatcher.dispatch(GetViewportAction.create())
-            }
         }
     }
 
@@ -229,7 +217,11 @@ export class KlighdDiagramServer extends DiagramServerProxy {
         registry.register(SelectAction.KIND, this)
         registry.register(SetDiagramPieceAction.KIND, this)
         registry.register(TreeSetPositionConstraintAction.KIND, this)
+        registry.register(PublishViewportAction.KIND, this)
         registry.register(ViewportResult.KIND, this)
+        registry.register(SetViewportAction.KIND, this)
+        registry.register(FitToScreenAction.KIND, this)
+        registry.register(CenterAction.KIND, this)
     }
 
     handle(action: Action): void | ICommand | Action {
@@ -251,8 +243,21 @@ export class KlighdDiagramServer extends DiagramServerProxy {
                 this.handleRequestKlighdPopupModel(action as RequestKlighdPopupModelAction)
         } else if (action.kind === RequestDiagramPieceAction.KIND) {
             this.handleRequestDiagramPiece(action as RequestDiagramPieceAction)
-        } else if (action.kind === ViewportResult.KIND) {
-            this.handleViewportResult(action as ViewportResult)
+        } else if (action.kind === PublishViewportAction.KIND) {
+            this.handlePublishViewport(action as PublishViewportAction)
+        } else if (this.preferencesRegistry.getValue(IncrementalDiagramGeneratorOption)) {
+            // Viewport is only relevant for incremental diagram generation
+            if (action.kind === ViewportResult.KIND) {
+                this.handleViewportResult(action as ViewportResult)
+            } else if (action.kind === SetViewportAction.KIND) {
+                this.handleSetViewport(action as SetViewportAction)
+            } else if (action.kind === FitToScreenAction.KIND) {
+                this.actionDispatcher.dispatch(GetViewportAction.create())
+            } else if (action.kind === CenterAction.KIND) {
+                this.actionDispatcher.dispatch(GetViewportAction.create())
+            } else {
+                super.handle(action)
+            }
         } else {
             super.handle(action)
         }
@@ -371,8 +376,22 @@ export class KlighdDiagramServer extends DiagramServerProxy {
     }
 
     handleViewportResult(action: ViewportResult): void {
-        this.childrenToRequestQueue.setViewport(action)
-        const child = this.childrenToRequestQueue.dequeue()!
-        this.actionDispatcher.dispatch(RequestDiagramPieceAction.create(generateRequestId(), child.id))
+        this.childrenToRequestQueue.setViewportBounds(action.canvasBounds)
+        this.childrenToRequestQueue.setViewport(action.viewport)
+        this.childrenToRequestQueue.debounce(() => {
+            this.actionDispatcher.dispatch(PublishViewportAction.create(this.childrenToRequestQueue.getDiagramViewport()))
+        }, 75)
+    }
+
+    handleSetViewport(action: SetViewportAction): void {
+        this.childrenToRequestQueue.setViewport(action.newViewport)
+        this.childrenToRequestQueue.debounce(() => {
+            this.actionDispatcher.dispatch(PublishViewportAction.create(this.childrenToRequestQueue.getDiagramViewport()))
+        }, 75)
+    }
+
+    handlePublishViewport(action: PublishViewportAction): void {
+        this.forwardToServer(action)
+        // console.log(`${Date.now()}: publishViewport`)
     }
 }

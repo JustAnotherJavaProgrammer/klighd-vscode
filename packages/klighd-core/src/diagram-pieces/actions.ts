@@ -18,8 +18,27 @@
 /* eslint-disable no-redeclare */
 import { inject, injectable } from 'inversify'
 import { CommandExecutionContext, CommandResult, ResetCommand, SModelRootImpl, TYPES } from 'sprotty'
-import { RequestAction, ResponseAction, SModelElement } from 'sprotty-protocol'
+import { Action, Bounds, RequestAction, ResponseAction, SModelElement, ViewportResult, Zoomable } from 'sprotty-protocol'
 import { insertSModelElementIntoModel } from './smodel-util'
+
+/**
+ * Sent from client to request a certain piece of the diagram.
+ */
+export interface PublishViewportAction extends Action {
+    kind: typeof PublishViewportAction.KIND
+    viewport: Bounds & Zoomable
+}
+
+export namespace PublishViewportAction {
+    export const KIND = 'publishViewport'
+
+    export function create(viewport: Bounds & Zoomable): PublishViewportAction {
+        return {
+            kind: KIND,
+            viewport: viewport
+        }
+    }
+}
 
 /**
  * Sent from client to request a certain piece of the diagram.
@@ -47,6 +66,7 @@ export namespace RequestDiagramPieceAction {
 export interface SetDiagramPieceAction extends ResponseAction {
     kind: typeof SetDiagramPieceAction.KIND
     diagramPiece: SModelElement
+    parentId?: string
 }
 
 export namespace SetDiagramPieceAction {
@@ -76,7 +96,7 @@ export class SetDiagramPieceCommand extends ResetCommand {
 
     execute(context: CommandExecutionContext): CommandResult {
         this.root = context.root
-        insertSModelElementIntoModel(this.root, context.modelFactory.createElement(this.action.diagramPiece))
+        insertSModelElementIntoModel(this.root, context.modelFactory.createElement(this.action.diagramPiece), this.action.parentId)
         return {
             model: this.root,
             modelChanged: true,
