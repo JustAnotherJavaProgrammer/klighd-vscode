@@ -128,7 +128,13 @@ export class KlighdDiagramServer extends DiagramServerProxy {
                 // After model is received request first piece.
 
                 // Request the root
-                this.actionDispatcher.dispatch(RequestDiagramPieceAction.create(generateRequestId(), '$root'))
+                // this.actionDispatcher.dispatch(RequestDiagramPieceAction.create(generateRequestId(), '$root'))
+
+                // Instead of requesting the root (which has already been SetModelAction),
+                // get the viewport. This will trigger the initial publishViewport.
+                // this.actionDispatcher.dispatch(GetViewportAction.create())
+
+                // Do nothing. The first publishViewport will trigger by itself and start diagram generation on the server
             }
             if (this.bookmarkRegistry && this.bookmarkRegistry.initialBookmark) {
                 this.actionDispatcher.dispatch(GoToBookmarkAction.create(this.bookmarkRegistry.initialBookmark))

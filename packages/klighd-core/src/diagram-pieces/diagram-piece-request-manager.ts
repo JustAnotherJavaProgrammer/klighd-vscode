@@ -70,8 +70,23 @@ export class DiagramPieceRequestManager implements IDiagramPieceRequestManager {
 
     debounceTimer: number
 
-    debounce(handler: TimerHandler, timer: number) {
-        clearTimeout(this.debounceTimer);
-        this.debounceTimer = setTimeout(handler, timer);
+    /**
+     * Debounces a function
+     * 
+     * Quirk: On the first invokation, the timer is ignored and the function is run immediately.
+     * This is to simplify immediately doing the initial publishViewport to start diagram generation.
+     * @param handler The function to be run if no other functions have been debounced before the timer elapes
+     * @param timer The time to wait before running the handler
+     */
+    debounce(handler: Function, timer: number) {
+        // Special case for the first invokation
+        // It's ugly, but it works
+        if (this.debounceTimer === undefined) {
+            this.debounceTimer = NaN
+            handler();
+        } else {
+            clearTimeout(this.debounceTimer);
+            this.debounceTimer = setTimeout(handler, timer);
+        }
     }
 }

@@ -41,14 +41,15 @@ export function insertOrReplaceNodeById(root: SParentElementImpl, modelElement: 
         // root.children[index] = modelElement
         root.remove(root.children[index])
         root.add(modelElement as SChildElementImpl, index)
-    } else if (id !== undefined && root.id === parentId) {
+        console.debug("Element replaced")
+    } else if (parentId !== undefined && root.id === parentId) {
         root.add(modelElement as SChildElementImpl)
     } else {
         // recurse further down otherwise
         root.children.forEach((childNode) => {
             // find correct child to descend into by pattern matching ids
             if (id.startsWith(childNode.id)) {
-                insertOrReplaceNodeById(childNode, modelElement)
+                insertOrReplaceNodeById(childNode, modelElement, parentId)
             }
         })
     }
